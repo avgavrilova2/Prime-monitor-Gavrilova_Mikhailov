@@ -28,4 +28,18 @@ def calculate_payment_metrics(summary, success_status):
         "average_payment": average_payment,
     }
 
+def calculate_failed_payment_rate(summary):
+    failed_count = summary.loc[
+        summary["status"] =="failed", "payment_count"
+    ].sum()
+
+    total_count = summary.loc[
+        summary["status"].isin(["failed", "success", "refunded"]),
+        "payment_count",
+    ].sum()
+
+    if total_count == 0:
+        return None
+
+    return failed_count / total_count
 
