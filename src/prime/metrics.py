@@ -4,8 +4,54 @@
 принимают список словарей — ровно то, что отдаёт база через fetchall()
 и что приходит из внешнего API.
 """
+def calculate_payment_metrics(summary, success_status):
+    """Считает показатели по успешным платежам."""
+    successful = summary.loc[summary["status"].eq(success_status)]
 
+    if successful.empty:
+        return {
+            "revenue": 0,
+            "successful_payments": 0,
+            "average_payment": None,
+        }
 
-def revenue(payments: list[dict]) -> float:
-    """Выручка: сумма списаний."""
-    return sum(p["amount"] for p in payments)
+    row = successful.iloc[0]
+    payment_count = int(row["payment_count"])
+    amounts_present = int(row["amounts_present"])
+
+    revenue = row["total_amount"] if amounts_present else None
+    average_payment = revenue / amounts_present if amounts_present else None
+
+    return {
+        "revenue": revenue,
+        "successful_payments": payment_count,
+        "average_payment": average_payment,
+    }
+
+def calculate_failed_payment_rate(summary):
+    failed_count = summary.loc[
+        summary["status"] =="failed", "payment_count"
+    ].sum()
+
+    total_count = summary.loc[
+        summary["status"].isin(["failed", "success", "refunded"]),
+        "payment_count",
+    ].sum()
+
+    if total_count == 0:
+        return None
+
+    return failed_count / total_count
+
+def calculate_subscription_metrics(summary):
+    """Считает показатели новых и активных подписок."""
+
+    row = summary.iloc[0]
+
+    new_subscriptions = int(row["new_subscriptions"])
+    active_subscriptions = int(row["active_subscriptions"])
+
+    return {
+        "new_subscriptions": new_subscriptions,
+        "active_subscriptions": active_subscriptions }
+ 
