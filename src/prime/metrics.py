@@ -43,3 +43,15 @@ def calculate_failed_payment_rate(summary):
 
     return failed_count / total_count
 
+def calculate_subscription_metrics(summary):
+    """Считает показатели новых и активных подписок."""
+
+    row = summary.iloc[0]
+
+    new_subscriptions = int(row["new_subscriptions"])
+    active_subscriptions = int(row["active_subscriptions"])
+
+    return {
+        "new_subscriptions": new_subscriptions,
+        "active_subscriptions": active_subscriptions }
+ 

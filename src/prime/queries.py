@@ -22,3 +22,25 @@ def load_payment_summary(engine, start, end):
             params={"start": start, "end": end},
             coerce_float=False,
         )
+
+def load_subscription_summary(engine, start, end):
+    """Получает число новых и активных подписок."""
+    sql = text("""
+        SELECT
+            COUNT(DISTINCT subscription_id) FILTER (
+                WHERE started_at >= :start
+            ) AS new_subscriptions,
+            COUNT(DISTINCT subscription_id) FILTER (
+                WHERE ended_at IS NULL OR ended_at >= :end
+            ) AS active_subscriptions
+        FROM prime.subscriptions
+        WHERE started_at < :end
+    """)
+
+    with engine.connect() as conn:
+        return pd.read_sql_query(
+            sql,
+            conn,
+            params={"start": start, "end": end},
+            coerce_float=False,
+        )
