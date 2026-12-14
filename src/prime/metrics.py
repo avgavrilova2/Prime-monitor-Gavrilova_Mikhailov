@@ -54,4 +54,19 @@ def calculate_subscription_metrics(summary):
     return {
         "new_subscriptions": new_subscriptions,
         "active_subscriptions": active_subscriptions }
- 
+
+def calculate_churn_metrics(summary):
+    """Считаем количество отменненных подписок и долю оттока"""
+
+    row = summary.iloc[0]
+
+    ended = int(row["ended_subscriptions"])
+    active_start = int(row["active_subscriptions_start"])
+    churned = int(row["churned_subscriptions"])
+
+    return {
+        "ended_subscriptions": ended,
+        "active_subscriptions_start": active_start,
+        "churned_subscriptions": churned,
+        "churn_rate": churned / active_start if active_start > 0 else None,
+    }
