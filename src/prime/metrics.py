@@ -70,3 +70,8 @@ def calculate_churn_metrics(summary):
         "churned_subscriptions": churned,
         "churn_rate": churned / active_start if active_start > 0 else None,
     }
+
+def calculate_revenue_per_subscription(revenue, active_subscriptions):
+    if revenue is None or active_subscriptions == 0:
+        return None
+    return revenue / active_subscriptions
