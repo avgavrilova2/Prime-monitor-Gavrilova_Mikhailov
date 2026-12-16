@@ -75,3 +75,23 @@ def calculate_revenue_per_subscription(revenue, active_subscriptions):
     if revenue is None or active_subscriptions == 0:
         return None
     return revenue / active_subscriptions
+
+
+def calculate_channel_metrics(summary):
+    import pandas as pd
+
+    result = []
+    for row in summary.to_dict("records"):
+        clients = int(row["new_clients"])
+        spend = row["marketing_spend"]
+        spend = None if pd.isna(spend) else float(spend)
+        revenue = float(row["cohort_revenue"])
+        result.append({
+            "channel": row["channel"],
+            "new_clients": clients,
+            "marketing_spend": spend,
+            "cohort_revenue": revenue,
+            "cac": spend / clients if spend is not None and clients else None,
+            "ltv_observed": revenue / clients if clients else None,
+        })
+    return result
