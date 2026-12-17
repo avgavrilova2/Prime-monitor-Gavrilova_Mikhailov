@@ -1,9 +1,7 @@
-"""Метрики подписки ПРАЙМ.
+"""Расчёт метрик подписки по агрегатам из базы."""
 
-Пока всё на чистом Python: pandas начинается с темы 03. Функции здесь
-принимают список словарей — ровно то, что отдаёт база через fetchall()
-и что приходит из внешнего API.
-"""
+import pandas as pd
+
 def calculate_payment_metrics(summary, success_status):
     """Считает показатели по успешным платежам."""
     successful = summary.loc[summary["status"].eq(success_status)]
@@ -78,8 +76,6 @@ def calculate_revenue_per_subscription(revenue, active_subscriptions):
 
 
 def calculate_channel_metrics(summary):
-    import pandas as pd
-
     result = []
     for row in summary.to_dict("records"):
         clients = int(row["new_clients"])
