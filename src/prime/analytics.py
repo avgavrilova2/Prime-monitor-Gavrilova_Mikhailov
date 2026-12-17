@@ -3,6 +3,7 @@ from datetime import date, timedelta
 
 from prime.checks import as_frame, check_quality
 from prime.data_loading import load_inputs
+from prime.factors import calculate_factors
 from prime.metrics import (
     calculate_payment_metrics,
     calculate_failed_payment_rate,
@@ -85,6 +86,7 @@ def build_report(engine, report_date, path=DEFAULT_DB, refresh=False):
         "day": day,
         "week": week,
         "previous_week": previous_week,
+        "factor_analysis": calculate_factors(previous_week, week),
     }
     save_report(report_date, report, path)
     return report
