@@ -1,5 +1,7 @@
 """Расчёт метрик подписки по агрегатам из базы."""
 
+from decimal import Decimal
+
 import pandas as pd
 
 def calculate_payment_metrics(summary, success_status):
@@ -18,6 +20,8 @@ def calculate_payment_metrics(summary, success_status):
     amounts_present = int(row["amounts_present"])
 
     revenue = row["total_amount"] if amounts_present else None
+    if isinstance(revenue, str):
+        revenue = Decimal(revenue)
     average_payment = revenue / amounts_present if amounts_present else None
 
     return {

@@ -1,4 +1,5 @@
 from datetime import timedelta
+from decimal import Decimal
 
 import pandas as pd
 
@@ -40,9 +41,10 @@ def check_quality(inputs, start, end):
     orphans = int(subscriptions["orphan_subscriptions"])
     add("subscription_links", orphans == 0, f"Подписки без клиента: {orphans}")
 
-    revenue = payments.loc[payments["status"] == "success", "total_amount"].sum()
-    source_revenue = daily["revenue"].sum()
-    amount_difference = round(float(revenue) - float(source_revenue), 2)
+    successful_amounts = payments.loc[payments["status"] == "success", "total_amount"].dropna()
+    revenue = sum((Decimal(str(amount)) for amount in successful_amounts), Decimal("0"))
+    source_revenue = sum((Decimal(str(amount)) for amount in daily["revenue"].dropna()), Decimal("0"))
+    amount_difference = round(revenue - source_revenue, 2)
     payment_difference = int(payments["payment_count"].sum()) - int(daily["payment_count"].sum())
     add("payment_reconciliation", amount_difference == 0 and payment_difference == 0,
         f"Разница в выручке: {amount_difference:.2f} руб.; в числе платежей: {payment_difference}")
