@@ -55,6 +55,9 @@ if len(chosen) != 2:
     st.stop()
 start, end = chosen
 selected = [r for r in reports if start <= date.fromisoformat(r["report_date"]) <= end]
+if not selected:
+    st.warning("В выбранном периоде нет сохранённых отчётов. Выберите другие даты.")
+    st.stop()
 st.sidebar.caption(f"Отчётов в периоде: {len(selected)} из {len(reports)}")
 
 tab_metrics, tab_quality, tab_alerts, tab_factors, tab_runs = st.tabs(
