@@ -21,6 +21,8 @@ CREATE TABLE IF NOT EXISTS runs (
     started_at TEXT NOT NULL, finished_at TEXT, status TEXT NOT NULL, error TEXT);
 CREATE TABLE IF NOT EXISTS deliveries (
     report_date TEXT PRIMARY KEY, sent_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS photo_deliveries (
+    report_date TEXT PRIMARY KEY, sent_at TEXT NOT NULL);
 """
 
 def _conn():
@@ -119,6 +121,19 @@ def report_sent(report_date):
 def mark_report_sent(report_date):
     with closing(_conn()) as conn, conn:
         conn.execute("INSERT OR REPLACE INTO deliveries (report_date, sent_at) VALUES (?, ?)",
+                     (report_date.isoformat(), _now()))
+
+
+def photo_sent(report_date):
+    with closing(_conn()) as conn:
+        row = conn.execute("SELECT 1 FROM photo_deliveries WHERE report_date = ?",
+                           (report_date.isoformat(),)).fetchone()
+    return row is not None
+
+
+def mark_photo_sent(report_date):
+    with closing(_conn()) as conn, conn:
+        conn.execute("INSERT OR REPLACE INTO photo_deliveries (report_date, sent_at) VALUES (?, ?)",
                      (report_date.isoformat(), _now()))
 
 

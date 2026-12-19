@@ -50,8 +50,10 @@ def process_day(engine, day, *, send, mark_processed, out=None, show=True, resen
                 if not telegram.send_message(text):
                     raise RuntimeError("Telegram не принял отчёт")
                 state.mark_report_sent(day)
-                if figure is not None:
-                    telegram.send_photo(figure, "Изменение выручки: 7 дней к предыдущим 7")
+            if figure is not None and (resend or not state.photo_sent(day)):
+                if not telegram.send_photo(figure, "Изменение выручки: 7 дней к предыдущим 7"):
+                    raise RuntimeError("Telegram не принял диаграмму")
+                state.mark_photo_sent(day)
             for alert in state.unsent_alerts(day):
                 if telegram.send_message(alert["text"]):
                     state.mark_sent(alert["id"])
@@ -117,7 +119,12 @@ def cmd_backfill(args):
         raise SystemExit("--start должен быть не позже --end")
     stats, failed = Counter(), 0
     run_id = state.start_run("backfill", start)
-    engine = get_engine()
+    try:
+        engine = get_engine()
+    except Exception as exc:
+        logging.exception("Backfill: не удалось настроить подключение к базе")
+        state.finish_run(run_id, "failed", type(exc).__name__)
+        return 1
     day = start
     while day <= end:
         try:
