@@ -71,10 +71,11 @@ def _rule_cancellations(engine, day_date, day, path):
     top = channels[0] if channels else None
     where = (f" Основной канал: {top['channel']} — {top['ended_subscriptions'] / x:.0%} отмен."
              if top and x else "")
+    ratio = f" (в {x / med:.1f} раза)" if med > 0 else ""
     return {
         "key": "cancellations_spike", "kind": "business", "title": "Всплеск отмен подписок",
-        "message": (f"За {day_date:%d.%m.%Y} отменено {x} подписок при обычных ≈{med:.0f} "
-                    f"(в {x / med:.1f} раза).{where} Проверьте условия партнёра или канала, "
+        "message": (f"За {day_date:%d.%m.%Y} отменено {x} подписок при обычных ≈{med:.0f}"
+                    f"{ratio}.{where} Проверьте условия партнёра или канала, "
                     "изменения тарифов и платёжные сбои."),
     }
 
