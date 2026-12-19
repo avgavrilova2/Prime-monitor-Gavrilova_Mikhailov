@@ -11,13 +11,16 @@ dependencies = [
     "psycopg[binary]>=3.2",
     "python-dotenv>=1.0",
     "sqlalchemy>=2.0",
+    "requests>=2.32",
+    "streamlit>=1.40"
 ]
 
 [dependency-groups]
 dev = [
     "nbstripout>=0.8",
 ]
-
+[project.scripts]
+prime = "prime.cli:main"
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
