@@ -1,6 +1,6 @@
 import json
 from contextlib import closing
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from prime import settings
 from prime.storage import open_storage
@@ -19,6 +19,8 @@ CREATE TABLE IF NOT EXISTS alerts (
 CREATE TABLE IF NOT EXISTS runs (
     id INTEGER PRIMARY KEY AUTOINCREMENT, mode TEXT NOT NULL, report_date TEXT,
     started_at TEXT NOT NULL, finished_at TEXT, status TEXT NOT NULL, error TEXT);
+CREATE TABLE IF NOT EXISTS deliveries (
+    report_date TEXT PRIMARY KEY, sent_at TEXT NOT NULL);
 """
 
 def _conn():
@@ -100,3 +102,31 @@ def read_runs(limit=50):
             "FROM runs ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
     cols = ["id", "mode", "report_date", "started_at", "finished_at", "status", "error"]
     return [dict(zip(cols, r)) for r in rows]
+
+def mark_processed(report_date):
+    with closing(_conn()) as conn, conn:
+        conn.execute("INSERT OR REPLACE INTO processed_days (report_date, processed_at) "
+                     "VALUES (?, ?)", (report_date.isoformat(), _now()))
+
+
+def report_sent(report_date):
+    with closing(_conn()) as conn:
+        row = conn.execute("SELECT 1 FROM deliveries WHERE report_date = ?",
+                           (report_date.isoformat(),)).fetchone()
+    return row is not None
+
+
+def mark_report_sent(report_date):
+    with closing(_conn()) as conn, conn:
+        conn.execute("INSERT OR REPLACE INTO deliveries (report_date, sent_at) VALUES (?, ?)",
+                     (report_date.isoformat(), _now()))
+
+
+def recently_alerted(key, report_date, days):
+    """Был ли алёрт с таким ключом (отправленный или в очереди) за последние `days` дней."""
+    start = (report_date - timedelta(days=days)).isoformat()
+    with closing(_conn()) as conn:
+        row = conn.execute(
+            "SELECT 1 FROM alerts WHERE key = ? AND report_date >= ? AND report_date <= ? LIMIT 1",
+            (key, start, report_date.isoformat())).fetchone()
+    return row is not None

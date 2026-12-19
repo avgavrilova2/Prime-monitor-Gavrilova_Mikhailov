@@ -111,9 +111,28 @@ def _rule_failed_rate(engine, day_date, day, path):
                     "Проверьте платёжного провайдера и причины отказов."),
     }
 
+def _check_payment_volume(engine, day_date, day, path):
+    """Недогрузка платежей: платежей на активную подписку заметно меньше обычного."""
+    x = day["metrics"]["payments_per_subscription"]
+    if x is None:
+        return None
+    dev = _deviation(engine, day_date, path, lambda m: m["payments_per_subscription"], x, 0.03)
+    if dev is None:
+        return None
+    med, z = dev
+    if z > -settings.Z_THRESHOLD or x > med * (1 - settings.VOLUME_MIN_DROP):
+        return None
+    return {
+        "key": "data:payment_volume", "kind": "data", "title": "Проблема с данными",
+        "message": (f"Платежей на 1000 подписок за {day_date:%d.%m.%Y}: {x * 1000:.1f} при обычных "
+                    f"≈{med * 1000:.1f} ({x / med - 1:+.0%}). Это больше, чем объясняется изменением "
+                    "базы подписок: похоже на неполную выгрузку платежей. Выручка и доля неуспешных "
+                    "платежей за день недостоверны, сигналы по ним не формируются. "
+                    "Проверьте загрузку платежей."),
+    }
 
 RULES = [_rule_cancellations, _rule_revenue_drop, _rule_failed_rate]
-
+PAYMENT_RULES = {_rule_revenue_drop, _rule_failed_rate}
 
 def evaluate(engine, report_date, path):
     """Все сигналы за дату отчёта. Бизнес-правила — только если данные дня достоверны."""
@@ -125,7 +144,12 @@ def evaluate(engine, report_date, path):
     previous = get_period(engine, report_date - 14 * one, report_date - 7 * one, path)
     findings = _data_findings([("день", day), ("неделя", week), ("пред. неделя", previous)])
     if day["quality_ok"] and day["metrics"]:
+        volume = _check_payment_volume(engine, report_date - one, day, path)
+        if volume:
+            findings.append(volume)
         for rule in RULES:
+            if volume and rule in PAYMENT_RULES:
+                continue
             finding = rule(engine, report_date - one, day, path)
             if finding:
                 findings.append(finding)

@@ -23,7 +23,7 @@ from prime.reporting import format_alert, format_report  # noqa: E402
 from prime.storage import save_report  # noqa: E402
 
 
-def process_day(engine, day, *, send, mark_processed, out=None, show=True):
+def process_day(engine, day, *, send, mark_processed, out=None, show=True, resend=False):
     logging.info("Старт обработки даты отчёта %s (отправка в Telegram: %s)", day, send)
     report = build_report(engine, day, path=settings.DB_PATH)
     report["external"] = fetch_external(day)
@@ -31,8 +31,12 @@ def process_day(engine, day, *, send, mark_processed, out=None, show=True):
 
     findings, new = split_new(engine, day, settings.DB_PATH)
     new_keys = {f["key"] for f in new}
-    queue = [(f["key"], format_alert(f)) for f in new] if send else []
-    state.commit_day(day, findings, new_keys, queue, mark_processed)
+    queue = []
+    if send:
+        # новый по данным, либо о нём ещё ни разу не ставили алёрт
+        queue = [(f["key"], format_alert(f)) for f in findings
+                 if f["key"] in new_keys or not state.recently_alerted(f["key"], day, 30)]
+    state.commit_day(day, findings, new_keys, queue, mark_processed=False)
     logging.info("Дата %s: сигналов %d, новых %d (%s)", day, len(findings), len(new),
                  ", ".join(sorted(new_keys)) or "нет")
 
@@ -40,14 +44,20 @@ def process_day(engine, day, *, send, mark_processed, out=None, show=True):
     figure = plot_waterfall(report["factor_analysis"]) if (send or out) else None
     try:
         if send:
-            if not telegram.send_message(text):
-                logging.error("Отчёт за %s не отправлен в Telegram", day)
-            if figure is not None:
-                telegram.send_photo(figure, "Изменение выручки: 7 дней к предыдущим 7")
+            if state.report_sent(day) and not resend:
+                logging.info("Отчёт за %s уже отправлялся в Telegram, повторно не отправляем (--resend)", day)
+            else:
+                if not telegram.send_message(text):
+                    raise RuntimeError("Telegram не принял отчёт")
+                state.mark_report_sent(day)
+                if figure is not None:
+                    telegram.send_photo(figure, "Изменение выручки: 7 дней к предыдущим 7")
             for alert in state.unsent_alerts(day):
                 if telegram.send_message(alert["text"]):
                     state.mark_sent(alert["id"])
                     logging.info("Алёрт отправлен: %s", alert["text"].splitlines()[0])
+            if state.unsent_alerts(day):
+                raise RuntimeError("Не все алёрты отправлены в Telegram")
         if out:
             out_dir = Path(out)
             out_dir.mkdir(parents=True, exist_ok=True)
@@ -59,6 +69,8 @@ def process_day(engine, day, *, send, mark_processed, out=None, show=True):
             print(text)
             for finding in new:
                 print("\n" + format_alert(finding))
+        if mark_processed:
+            state.mark_processed(day)   # последним: до этого место падению день не засчитывается
     finally:
         if figure is not None:
             plt.close(figure)
@@ -82,7 +94,8 @@ def _run(mode, day, action, notify):
 def cmd_report(args):
     day = date.fromisoformat(args.date)
     return _run("report", day, lambda engine: process_day(
-        engine, day, send=not args.no_telegram, mark_processed=False, out=args.out),
+        engine, day, send=not args.no_telegram, mark_processed=False, out=args.out,
+        resend=args.resend),
         notify=not args.no_telegram)
 
 
@@ -130,6 +143,7 @@ def main(argv=None):
     p.add_argument("--date", required=True, help="дата отчёта YYYY-MM-DD")
     p.add_argument("--no-telegram", action="store_true", help="не отправлять, вывести в консоль")
     p.add_argument("--out", help="папка для сохранения текста и графика")
+    p.add_argument("--resend", action="store_true", help="отправить отчёт повторно, даже если он уже отправлялся")
     p.set_defaults(func=cmd_report)
 
     p = sub.add_parser("replay", help="обработать следующий день истории")
